@@ -1,0 +1,33 @@
+[package]
+name = "link-router"
+version = "0.2.1"
+edition = "2024"
+rust-version = "1.97.1"
+license = "MIT"
+description = "Route external macOS links to Chrome profiles with TOML rules."
+
+[dependencies]
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+url = "2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+dispatch2 = "0.3"
+objc2 = "0.6"
+tempfile = "3"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "NSAccessibilityProtocols", "NSAlert", "NSApplication", "NSBox", "NSButton",
+    "NSButtonCell", "NSColor", "NSControl", "NSEvent", "NSFont", "NSGraphics",
+    "NSImage", "NSMenu", "NSMenuItem", "NSResponder", "NSRunningApplication", "NSScrollView", "NSStatusBar", "NSStatusBarButton", "NSStatusItem", "NSTableColumn",
+    "NSTableHeaderView", "NSTableView", "NSText", "NSTextField", "NSTextView", "NSView", "NSWindow",
+    "NSWorkspace", "NSUserInterfaceItemIdentification", "block2", "objc2-core-foundation",
+] }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "NSArray", "NSBundle", "NSError", "NSIndexSet", "NSNotification", "NSObject",
+    "NSString", "NSURL",
+] }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

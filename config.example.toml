@@ -1,0 +1,9 @@
+[browser]
+bundle_id = "com.google.Chrome"
+default_profile_directory = "Default"
+
+[[rules]]
+profile_directory = "Profile 2"
+domains = ["work.example", "company.example"]
+exact_hosts = ["git.example.net"]
+host_patterns = ["**.*-work.example.net"]

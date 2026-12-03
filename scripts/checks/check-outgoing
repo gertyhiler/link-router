@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Run the necessary gates against the exact tree supplied by Git pre-push."""
+
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+def run(*args, **kwargs):
+    return subprocess.run(args, check=True, **kwargs)
+
+
+def paths_from_stdin():
+    return {os.fsdecode(path) for path in sys.stdin.buffer.read().split(b"\0") if path}
+
+
+def tracked_gates(paths):
+    rust = any(
+        path in {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "config.toml", "config.example.toml"}
+        or path.startswith(("src/", ".cargo/"))
+        for path in paths
+    )
+    tooling = any(
+        path in {"Makefile", "build-app.sh", "Info.plist"}
+        or path.startswith(("scripts/", ".githooks/", ".github/"))
+        for path in paths
+    )
+    skills = any(
+        path == ".agents/skills.registry.json" or path.startswith((".agents/skills/", ".agents/scripts/skillsx"))
+        for path in paths
+    )
+    agent_docs = any(
+        path.startswith("docs/agents/") or path in {"AGENTS.md", "CONTRIBUTING.md", "docs/TESTING.md",
+                                                  "docs/CODING_STANDARDS.md", "docs/ARCHITECTURE.md"}
+        for path in paths
+    )
+    gates = []
+    if rust or tooling:
+        gates += ["scripts-check"]
+    if rust:
+        gates += ["check", "test-rust"]
+    if tooling:
+        gates += ["test-hooks"]
+    if skills:
+        gates += ["skills-verify"]
+    if skills or agent_docs:
+        gates += ["skills-docs-check"]
+    return gates
+
+
+def check(revision, paths):
+    git_env = subprocess.check_output(["git", "rev-parse", "--local-env-vars"], text=True)
+    env = {k: v for k, v in os.environ.items() if k not in git_env.splitlines()}
+    env.update(
+        CARGO_NET_OFFLINE="true",
+        CARGO_TARGET_DIR=str(Path("target/pre-push").resolve()),
+        SKILLSX_OFFLINE="1",
+        RUSTUP_AUTO_INSTALL="0",
+    )
+    with tempfile.TemporaryDirectory(prefix="link-router-pre-push-") as temporary:
+        snapshot = Path(temporary) / "tree"
+        snapshot.mkdir()
+        archive = Path(temporary) / "tree.tar"
+        run("git", "archive", "--format=tar", "-o", str(archive), revision)
+        run("tar", "-xf", str(archive), "-C", str(snapshot))
+
+        files = [path for path in paths if path.endswith((".md", ".yml", ".yaml", ".toml", ".py", ".sh"))
+                 and not path.startswith(".agents/skills/")]
+        for path in sorted(files):
+            file = snapshot / path
+            if not file.is_file() or file.is_symlink():
+                continue
+            for line, contents in enumerate(file.read_bytes().splitlines(), 1):
+                tail = contents[len(contents.rstrip(b" \t")):]
+                if tail and not (path.endswith(".md") and tail == b"  "):
+                    raise ValueError(f"{path}:{line}: trailing whitespace")
+
+        gates = tracked_gates(paths)
+        if os.environ.get("LINK_ROUTER_TRACE_OUTGOING") == "1":
+            print(f"Candidate {revision}; paths: {sorted(paths)!r}; gates: {gates!r}", flush=True)
+        if gates:
+            print(f"Pre-push {revision[:12]}: {' '.join(gates)}", flush=True)
+            run("make", *gates, cwd=snapshot, env=env)
+        elif files:
+            print(f"Pre-push {revision[:12]}: whitespace check for {len(files)} changed file(s).")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit("Usage: check-outgoing REVISION < nul-delimited-paths")
+    paths = paths_from_stdin()
+    if not paths:
+        sys.exit("No paths supplied. Use the pre-push hook or pass a Git diff as NUL-delimited input.")
+    try:
+        check(sys.argv[1], paths)
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        print(f"Pre-push stopped: {error}", file=sys.stderr)
+        sys.exit("For missing checks or dependencies, run make setup and retry.")

@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS / ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            target: aarch64-apple-darwin
+            arch: arm64
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up the pinned Rust toolchain
+        run: rustup show
+      - name: Verify and package
+        env:
+          TARGET: ${{ matrix.target }}
+        run: make verify package package-check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: link-router-${{ matrix.arch }}
+          path: output/Link-Router-macos-${{ matrix.arch }}.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  dependencies:
+    name: Dependencies and workflow contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned validation tools
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.3/cargo-deny-0.22.3-x86_64-unknown-linux-musl.tar.gz -o cargo-deny.tgz
+          curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o actionlint.tgz
+          echo 'f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c  cargo-deny.tgz' | sha256sum --check
+          echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tgz' | sha256sum --check
+          mkdir -p link-router-tools
+          tar -xzf cargo-deny.tgz --strip-components=1 -C link-router-tools
+          tar -xzf actionlint.tgz -C link-router-tools
+          echo "$RUNNER_TEMP/link-router-tools" >> "$GITHUB_PATH"
+      - name: Check dependencies and workflows
+        run: make audit workflow-lint skills-verify skills-docs-check

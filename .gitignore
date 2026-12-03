@@ -1,0 +1,5 @@
+/target/
+/output/
+.DS_Store
+/.scratch/
+/scripts/checks/__pycache__/

@@ -1,0 +1,3 @@
+[browser]
+bundle_id = "com.google.Chrome"
+default_profile_directory = "Default"
