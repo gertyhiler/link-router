@@ -40,6 +40,8 @@ def main():
             "browser": {"bundle_id": "com.google.Chrome", "default_profile_directory": "Default"},
         }, "the distributed configuration should have neutral defaults"
         assert (app / "Contents/Resources/LICENSE").read_bytes() == Path("LICENSE").read_bytes()
+        notices = app / "Contents/Resources/BINARY_NOTICES.txt"
+        assert notices.read_bytes() == Path("BINARY_NOTICES.txt").read_bytes()
         route = run(str(binary), "--config", str(config), "check", "https://example.org/")
         assert "Profile directory: Default" in route
     print(f"Verified {archive.name} ({architecture}).")
