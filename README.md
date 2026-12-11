@@ -10,9 +10,9 @@
 
 ## See it in action
 
-Click a work link, see it open in Chrome’s `Profile 2`, then open Link Router Settings to edit the rules.
+Follow a work link into Chrome’s `Profile 2`. See which rule matches, which profile opens unmatched links, and where to preview a URL.
 
-![A work link opens in Chrome Profile 2, followed by the Link Router Settings window](docs/media/demo.gif)
+![Link Router demo showing a work link, the matched Chrome profile, and the routing settings](docs/media/demo.gif)
 
 [Watch or download the MP4](docs/media/demo.mp4)
 
